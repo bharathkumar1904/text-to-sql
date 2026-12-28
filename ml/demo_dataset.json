@@ -1,0 +1,25 @@
+{
+  "db_id": "demo",
+  "schema": "CREATE TABLE students (id, name, age, major, gpa); CREATE TABLE courses (id, title, credits, department); CREATE TABLE enrollments (id, student_id, course_id, grade);",
+  "examples": [
+    ["List all students", "SELECT * FROM students"],
+    ["Show the name of every student", "SELECT name FROM students"],
+    ["How many students are there?", "SELECT COUNT(*) FROM students"],
+    ["What is the average GPA of all students?", "SELECT AVG(gpa) FROM students"],
+    ["Find students who are 20 years old", "SELECT name FROM students WHERE age = 20"],
+    ["Find students older than 20", "SELECT name FROM students WHERE age > 20"],
+    ["List students majoring in Computer Science", "SELECT name FROM students WHERE major = 'Computer Science'"],
+    ["List students majoring in Math", "SELECT name FROM students WHERE major = 'Math'"],
+    ["Show distinct majors", "SELECT DISTINCT major FROM students"],
+    ["List students ordered by GPA descending", "SELECT name, gpa FROM students ORDER BY gpa DESC"],
+    ["Find students with GPA above 3.5", "SELECT name, gpa FROM students WHERE gpa > 3.5"],
+    ["List all courses", "SELECT * FROM courses"],
+    ["List courses with 4 credits", "SELECT title FROM courses WHERE credits = 4"],
+    ["List courses in the Computer Science department", "SELECT title FROM courses WHERE department = 'Computer Science'"],
+    ["How many students got an A?", "SELECT COUNT(*) FROM enrollments WHERE grade = 'A'"],
+    ["Find the names of students enrolled in course 1", "SELECT s.name FROM students AS s JOIN enrollments AS e ON s.id = e.student_id WHERE e.course_id = 1"],
+    ["Show student names with their course titles", "SELECT s.name, c.title FROM students AS s JOIN enrollments AS e ON s.id = e.student_id JOIN courses AS c ON c.id = e.course_id"],
+    ["What is the average GPA per major?", "SELECT major, AVG(gpa) FROM students GROUP BY major"],
+    ["How many students are in each major?", "SELECT major, COUNT(*) FROM students GROUP BY major"]
+  ]
+}
