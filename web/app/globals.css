@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+:root { color-scheme: dark; }
+
+body {
+  background: #070912;
+  color: #e6e9f5;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.aurora {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 12% -10%, rgba(99,102,241,.22), transparent 60%),
+    radial-gradient(50rem 35rem at 95% 5%, rgba(56,189,248,.16), transparent 60%),
+    radial-gradient(45rem 30rem at 50% 110%, rgba(168,85,247,.14), transparent 60%);
+}
+
+.glass {
+  background: rgba(17, 21, 38, .72);
+  border: 1px solid rgba(255, 255, 255, .08);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 60px -24px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.05);
+}
+
+.glow-btn {
+  background: linear-gradient(135deg, #6366f1, #38bdf8);
+  box-shadow: 0 8px 30px -8px rgba(99,102,241,.65);
+  transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+}
+.glow-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 36px -8px rgba(56,189,248,.7); }
+.glow-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.06), transparent);
+  animation: shimmer 1.4s infinite;
+}
