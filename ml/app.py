@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field
 API_KEY = os.getenv("ML_API_KEY", "dev-secret-change-me")
 BASE = Path(__file__).parent
 DB_PATH = BASE.parent / "db" / "demo.db"
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5-coder:3b")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 
 app = FastAPI(title="Text-to-SQL API")
 app.add_middleware(
@@ -87,7 +87,9 @@ def guard_sql(sql: str) -> str:
     return sql
 
 
-def ask_ollama(question: str, schema: str) -> str:
+def ask_gemini(question: str, schema: str) -> str:
+    if not GEMINI_API_KEY:
+        raise HTTPException(502, "GEMINI_API_KEY is not set")
     prompt = (
         "You convert English questions into a single SQLite SELECT query.\n"
         "Use ONLY the tables and columns in this schema. Return ONLY the SQL, no explanation, no markdown.\n"
@@ -95,38 +97,32 @@ def ask_ollama(question: str, schema: str) -> str:
         f"Question: {question}\n"
         "SQL:"
     )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
     payload = json.dumps({
-        "model": OLLAMA_MODEL,
-        "prompt": prompt,
-        "stream": False,
-        "options": {"temperature": 0},
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0},
     }).encode("utf-8")
     try:
-        req = Request(f"{OLLAMA_URL}/api/generate", data=payload,
-                      headers={"Content-Type": "application/json"}, method="POST")
-        with urlopen(req, timeout=60) as resp:
-            return json.loads(resp.read().decode("utf-8"))["response"]
+        req = Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        with urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data["candidates"][0]["content"]["parts"][0]["text"]
     except Exception as e:
-        raise HTTPException(502, f"Ollama unavailable: {e}")
+        raise HTTPException(502, f"Gemini error: {e}")
 
 
 @app.get("/health")
 def health():
-    try:
-        with urlopen(f"{OLLAMA_URL}/api/tags", timeout=2) as r:
-            ollama_ok = r.status == 200
-    except Exception:
-        ollama_ok = False
     return {"status": "ok", "dataset_rows": len(CACHE),
-            "ollama_ok": ollama_ok, "ollama_model": OLLAMA_MODEL}
+            "gemini_configured": bool(GEMINI_API_KEY), "gemini_model": GEMINI_MODEL}
 
 
 @app.post("/generate", dependencies=[Depends(require_key)])
 def generate(req: GenerateRequest):
     sql, source = dataset_lookup(req.question, req.schema)
     if sql is None:
-        sql = ask_ollama(req.question, req.schema)
-        source = "ollama"
+        sql = ask_gemini(req.question, req.schema)
+        source = "gemini"
     return {"sql": guard_sql(sql), "source": source}
 
 

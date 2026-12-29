@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { askGemini, datasetLookup, guardSql } from "../../../lib/sql";
 
-const ML_URL = process.env.ML_SERVICE_URL!;
-const KEY = process.env.ML_API_KEY!;
 const hits = new Map<string, number[]>();
 
 function rateLimited(ip: string) {
@@ -28,29 +27,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   }
 
-  const headers = { "Content-Type": "application/json", "X-API-Key": KEY };
   try {
-    const gen = await fetch(`${ML_URL}/generate`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ question, schema }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!gen.ok) return NextResponse.json({ error: await gen.text() }, { status: gen.status });
-    const { sql, source } = await gen.json();
+    const hit = datasetLookup(question, schema);
+    let sql = hit?.sql;
+    const source = hit?.source ?? "gemini";
+    if (!sql) {
+      sql = await askGemini(question, schema);
+    }
+    const clean = guardSql(sql);
     let result = null;
     if (body.execute) {
-      const ex = await fetch(`${ML_URL}/execute`, {
+      const ex = await fetch(new URL("/api/execute", req.url), {
         method: "POST",
-        headers,
-        body: JSON.stringify({ sql }),
-        signal: AbortSignal.timeout(10_000),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sql: clean }),
       });
-      if (ex.ok) result = await ex.json();
-      else result = { error: (await ex.json()).detail ?? "Execution failed" };
+      result = await ex.json();
     }
-    return NextResponse.json({ sql, source, result });
-  } catch {
-    return NextResponse.json({ error: "ML service unavailable" }, { status: 502 });
+    return NextResponse.json({ sql: clean, source, result });
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Request failed" }, { status: 400 });
   }
 }

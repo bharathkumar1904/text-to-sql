@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 
-const DEFAULT_SCHEMA = `Table students(id INTEGER, name TEXT, age INTEGER, major TEXT)
-Table courses(id INTEGER, title TEXT, credits INTEGER)
-Table enrollments(student_id INTEGER, course_id INTEGER, grade TEXT)`;
+const DEFAULT_SCHEMA = `Table students(id INTEGER, name TEXT, age INTEGER, major TEXT, gpa REAL)
+Table courses(id INTEGER, title TEXT, credits INTEGER, department TEXT)
+Table enrollments(id INTEGER, student_id INTEGER, course_id INTEGER, grade TEXT)`;
 
 const EXAMPLES = [
   "List all students",
+  "Find students with GPA above 3.5",
   "Show names of students older than 20",
-  "Count students in each major",
   "List course titles with 3 credits",
 ];
 
