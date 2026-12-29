@@ -9,7 +9,7 @@ API_KEY = os.getenv("ML_API_KEY", "dev-secret-change-me")
 BASE = Path(__file__).parent
 DB_PATH = BASE.parent / "db" / "demo.db"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 app = FastAPI(title="Text-to-SQL API")
 app.add_middleware(

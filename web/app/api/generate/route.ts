@@ -52,9 +52,11 @@ export async function POST(req: NextRequest) {
     const status = /Gemini|timeout|aborted|502|503|429/i.test(msg) ? 502 : 400;
     const message = /503|high demand|UNAVAILABLE/i.test(msg)
       ? "Gemini is temporarily busy (503). Please retry in a few seconds."
-      : /timeout|aborted/i.test(msg)
-        ? "Model request timed out. Please retry."
-        : msg;
+      : /429|quota|RESOURCE_EXHAUSTED/i.test(msg)
+        ? "Gemini free-tier quota exceeded (429). Retry after the daily reset or enable billing in Google AI Studio."
+        : /timeout|aborted/i.test(msg)
+          ? "Model request timed out. Please retry."
+          : msg;
     return NextResponse.json({ error: message }, { status });
   }
 }
