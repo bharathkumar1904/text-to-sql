@@ -77,19 +77,25 @@ export async function askGemini(question: string, schema: string): Promise<strin
   });
   const delays = [800, 1600, 3200];
   for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-    }
-    const text = await res.text();
-    if (attempt === delays.length - 1 || (res.status !== 503 && res.status !== 429)) {
-      throw new Error(`Gemini error ${res.status}: ${text}`);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+      }
+      const text = await res.text();
+      if (attempt === delays.length - 1 || (res.status !== 503 && res.status !== 429)) {
+        throw new Error(`Gemini error ${res.status}: ${text}`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const retryable = /timeout|aborted|fetch failed|502|503|429/i.test(msg);
+      if (attempt === delays.length - 1 || !retryable) throw err;
     }
     await new Promise((r) => setTimeout(r, delays[attempt]));
   }

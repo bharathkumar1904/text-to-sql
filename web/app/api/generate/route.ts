@@ -11,7 +11,7 @@ function rateLimited(ip: string) {
   return recent.length > 20;
 }
 
-export const maxDuration = 30;
+export const maxDuration = 90;
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
