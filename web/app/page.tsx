@@ -34,11 +34,12 @@ export default function Home() {
         body: JSON.stringify({ question, schema, execute }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Request failed");
+      const errText = (v: unknown) => (typeof v === "string" ? v : v ? JSON.stringify(v) : "");
+      if (!res.ok) throw new Error(errText(data.error) || `Request failed (${res.status})`);
       setSql(data.sql);
       setSource(data.source ?? "");
       if (data.result) {
-        if (data.result.error) throw new Error(data.result.error);
+        if (data.result.error) throw new Error(errText(data.result.error));
         setResult(data.result);
       }
     } catch (err) {

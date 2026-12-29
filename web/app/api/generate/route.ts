@@ -36,12 +36,19 @@ export async function POST(req: NextRequest) {
     const clean = guardSql(sql);
     let result = null;
     if (body.execute) {
-      const ex = await fetch(new URL("/api/execute", req.url), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sql: clean }),
-      });
-      result = await ex.json();
+      try {
+        const ex = await fetch(new URL("/api/execute", req.url), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sql: clean }),
+        });
+        const exData = await ex.json();
+        result = ex.ok
+          ? exData
+          : { columns: [], rows: [], error: typeof exData.error === "string" ? exData.error : "Execution failed" };
+      } catch {
+        result = { columns: [], rows: [], error: "Execution failed" };
+      }
     }
     return NextResponse.json({ sql: clean, source, result });
   } catch (err) {
