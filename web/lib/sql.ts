@@ -70,19 +70,27 @@ export async function askGemini(question: string, schema: string): Promise<strin
     `Question: ${question}\n` +
     "SQL:";
   const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
-    {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+  const body = JSON.stringify({
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0 },
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0 },
-      }),
-      signal: AbortSignal.timeout(30_000),
+      body,
+      signal: AbortSignal.timeout(25_000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
     }
-  );
-  if (!res.ok) throw new Error(`Gemini error ${res.status}: ${await res.text()}`);
-  const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    const text = await res.text();
+    if (attempt === 1 || (res.status !== 503 && res.status !== 429)) {
+      throw new Error(`Gemini error ${res.status}: ${text}`);
+    }
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  throw new Error("Gemini unavailable");
 }

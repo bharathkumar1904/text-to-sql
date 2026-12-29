@@ -11,6 +11,8 @@ function rateLimited(ip: string) {
   return recent.length > 20;
 }
 
+export const maxDuration = 30;
+
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
   if (rateLimited(ip)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
@@ -46,6 +48,13 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ sql: clean, source, result });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Request failed" }, { status: 400 });
+    const msg = err instanceof Error ? err.message : "Request failed";
+    const status = /Gemini|timeout|aborted|502|503|429/i.test(msg) ? 502 : 400;
+    const message = /503|high demand|UNAVAILABLE/i.test(msg)
+      ? "Gemini is temporarily busy (503). Please retry in a few seconds."
+      : /timeout|aborted/i.test(msg)
+        ? "Model request timed out. Please retry."
+        : msg;
+    return NextResponse.json({ error: message }, { status });
   }
 }
