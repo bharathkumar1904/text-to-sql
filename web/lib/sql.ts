@@ -75,22 +75,23 @@ export async function askGemini(question: string, schema: string): Promise<strin
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: { temperature: 0 },
   });
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const delays = [800, 1600, 3200];
+  for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(8_000),
     });
     if (res.ok) {
       const data = await res.json();
       return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
     }
     const text = await res.text();
-    if (attempt === 1 || (res.status !== 503 && res.status !== 429)) {
+    if (attempt === delays.length - 1 || (res.status !== 503 && res.status !== 429)) {
       throw new Error(`Gemini error ${res.status}: ${text}`);
     }
-    await new Promise((r) => setTimeout(r, 1200));
+    await new Promise((r) => setTimeout(r, delays[attempt]));
   }
   throw new Error("Gemini unavailable");
 }
