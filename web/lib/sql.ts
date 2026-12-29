@@ -101,3 +101,28 @@ export async function askGemini(question: string, schema: string): Promise<strin
   }
   throw new Error("Gemini unavailable");
 }
+
+export async function askGroq(question: string, schema: string): Promise<string> {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) throw new Error("GROQ_API_KEY is not set");
+  const prompt =
+    "You convert English questions into a single SQLite SELECT query.\n" +
+    "Use ONLY the tables and columns in this schema. Return ONLY the SQL, no explanation, no markdown.\n" +
+    `Schema:\n${schema}\n` +
+    `Question: ${question}\n` +
+    "SQL:";
+  const model = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0,
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`Groq error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content ?? "";
+}

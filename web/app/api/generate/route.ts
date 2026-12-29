@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { askGemini, datasetLookup, guardSql } from "../../../lib/sql";
+import { askGemini, askGroq, datasetLookup, guardSql } from "../../../lib/sql";
 
 const hits = new Map<string, number[]>();
 
@@ -32,9 +32,15 @@ export async function POST(req: NextRequest) {
   try {
     const hit = datasetLookup(question, schema);
     let sql = hit?.sql;
-    const source = hit?.source ?? "gemini";
+    let source = hit?.source ?? "gemini";
     if (!sql) {
-      sql = await askGemini(question, schema);
+      try {
+        sql = await askGemini(question, schema);
+      } catch (gemErr) {
+        if (!process.env.GROQ_API_KEY) throw gemErr;
+        sql = await askGroq(question, schema);
+        source = "groq";
+      }
     }
     const clean = guardSql(sql);
     let result = null;
@@ -51,7 +57,7 @@ export async function POST(req: NextRequest) {
     const msg = err instanceof Error ? err.message : "Request failed";
     const status = /Gemini|timeout|aborted|502|503|429/i.test(msg) ? 502 : 400;
     const message = /503|high demand|UNAVAILABLE/i.test(msg)
-      ? "Gemini is temporarily busy (503). Please retry in a few seconds, or try one of the example questions (cached instantly)."
+      ? "Gemini is temporarily busy (503). Add a free GROQ_API_KEY in Vercel for automatic fallback, or try an example question (cached instantly)."
       : /429|quota|RESOURCE_EXHAUSTED/i.test(msg)
         ? "Gemini free-tier quota exceeded (429). Retry after the daily reset or enable billing in Google AI Studio."
         : /timeout|aborted/i.test(msg)
