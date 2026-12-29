@@ -58,9 +58,9 @@ export default function Home() {
             <h1 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl">
               Ask your database <span className="bg-gradient-to-r from-indigo-400 to-sky-300 bg-clip-text text-transparent">in English</span>
             </h1>
-            <p className="mt-3 text-sm text-slate-400">Natural language → SQL → live results, powered by dataset cache and Gemini.</p>
+            <p className="mt-3 text-sm text-slate-400">Natural language → SQL → live results, powered by dataset cache and Groq.</p>
           </div>
-          <span className="hidden rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300 md:inline">SQLite · Dataset Cache · Gemini</span>
+          <span className="hidden rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300 md:inline">SQLite · Dataset Cache · Groq</span>
         </header>
 
         <form onSubmit={(e) => run(e, true)} className="glass rounded-2xl p-6 md:p-8">

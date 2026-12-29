@@ -60,48 +60,6 @@ export function datasetLookup(question: string, schema: string): { sql: string; 
   return null;
 }
 
-export async function askGemini(question: string, schema: string): Promise<string> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY is not set");
-  const prompt =
-    "You convert English questions into a single SQLite SELECT query.\n" +
-    "Use ONLY the tables and columns in this schema. Return ONLY the SQL, no explanation, no markdown.\n" +
-    `Schema:\n${schema}\n` +
-    `Question: ${question}\n` +
-    "SQL:";
-  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-  const body = JSON.stringify({
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0 },
-  });
-  const delays = [800, 1600, 3200];
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-      }
-      const text = await res.text();
-      if (attempt === delays.length - 1 || (res.status !== 503 && res.status !== 429)) {
-        throw new Error(`Gemini error ${res.status}: ${text}`);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const retryable = /timeout|aborted|fetch failed|502|503|429/i.test(msg);
-      if (attempt === delays.length - 1 || !retryable) throw err;
-    }
-    await new Promise((r) => setTimeout(r, delays[attempt]));
-  }
-  throw new Error("Gemini unavailable");
-}
-
 export async function askGroq(question: string, schema: string): Promise<string> {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new Error("GROQ_API_KEY is not set");
@@ -112,17 +70,33 @@ export async function askGroq(question: string, schema: string): Promise<string>
     `Question: ${question}\n` +
     "SQL:";
   const model = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0,
-    }),
-    signal: AbortSignal.timeout(20_000),
+  const body = JSON.stringify({
+    model,
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0,
   });
-  if (!res.ok) throw new Error(`Groq error ${res.status}: ${await res.text()}`);
-  const data = await res.json();
-  return data.choices?.[0]?.message?.content ?? "";
+  const delays = [800, 1600, 3200];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body,
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return data.choices?.[0]?.message?.content ?? "";
+      }
+      const text = await res.text();
+      if (attempt === delays.length - 1 || (res.status !== 503 && res.status !== 429)) {
+        throw new Error(`Groq error ${res.status}: ${text}`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (attempt === delays.length - 1 || !/timeout|aborted|fetch failed|502|503|429/i.test(msg)) throw err;
+    }
+    await new Promise((r) => setTimeout(r, delays[attempt]));
+  }
+  throw new Error("Groq unavailable");
 }

@@ -8,8 +8,9 @@ from pydantic import BaseModel, Field
 API_KEY = os.getenv("ML_API_KEY", "dev-secret-change-me")
 BASE = Path(__file__).parent
 DB_PATH = BASE.parent / "db" / "demo.db"
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 app = FastAPI(title="Text-to-SQL API")
 app.add_middleware(
@@ -87,9 +88,9 @@ def guard_sql(sql: str) -> str:
     return sql
 
 
-def ask_gemini(question: str, schema: str) -> str:
-    if not GEMINI_API_KEY:
-        raise HTTPException(502, "GEMINI_API_KEY is not set")
+def ask_groq(question: str, schema: str) -> str:
+    if not GROQ_API_KEY:
+        raise HTTPException(502, "GROQ_API_KEY is not set")
     prompt = (
         "You convert English questions into a single SQLite SELECT query.\n"
         "Use ONLY the tables and columns in this schema. Return ONLY the SQL, no explanation, no markdown.\n"
@@ -97,32 +98,34 @@ def ask_gemini(question: str, schema: str) -> str:
         f"Question: {question}\n"
         "SQL:"
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
     payload = json.dumps({
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0},
+        "model": GROQ_MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0,
     }).encode("utf-8")
     try:
-        req = Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        req = Request(GROQ_URL, data=payload, headers={
+            "Content-Type": "application/json", "Authorization": f"Bearer {GROQ_API_KEY}"
+        }, method="POST")
         with urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            return data["candidates"][0]["content"]["parts"][0]["text"]
+            return data["choices"][0]["message"]["content"]
     except Exception as e:
-        raise HTTPException(502, f"Gemini error: {e}")
+        raise HTTPException(502, f"Groq error: {e}")
 
 
 @app.get("/health")
 def health():
     return {"status": "ok", "dataset_rows": len(CACHE),
-            "gemini_configured": bool(GEMINI_API_KEY), "gemini_model": GEMINI_MODEL}
+            "groq_configured": bool(GROQ_API_KEY), "groq_model": GROQ_MODEL}
 
 
 @app.post("/generate", dependencies=[Depends(require_key)])
 def generate(req: GenerateRequest):
     sql, source = dataset_lookup(req.question, req.schema)
     if sql is None:
-        sql = ask_gemini(req.question, req.schema)
-        source = "gemini"
+        sql = ask_groq(req.question, req.schema)
+        source = "groq"
     return {"sql": guard_sql(sql), "source": source}
 
 
