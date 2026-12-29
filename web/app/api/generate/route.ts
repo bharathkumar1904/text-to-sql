@@ -36,19 +36,28 @@ export async function POST(req: NextRequest) {
     const clean = guardSql(sql);
     let result = null;
     if (body.execute) {
-      try {
-        const ex = await fetch(new URL("/api/execute", req.url), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sql: clean }),
-        });
-        const exData = await ex.json();
-        result = ex.ok
-          ? exData
-          : { columns: [], rows: [], error: typeof exData.error === "string" ? exData.error : "Execution failed" };
-      } catch {
-        result = { columns: [], rows: [], error: "Execution failed" };
+      const execUrl = new URL("/api/execute", req.url);
+      const execBody = JSON.stringify({ sql: clean });
+      let lastErr = "Execution failed";
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const ex = await fetch(execUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: execBody,
+          });
+          const exData = await ex.json();
+          if (ex.ok) {
+            result = exData;
+            break;
+          }
+          lastErr = typeof exData.error === "string" ? exData.error : JSON.stringify(exData.error ?? `Execution failed (${ex.status})`);
+        } catch (err) {
+          lastErr = err instanceof Error ? err.message : "Execution failed";
+        }
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 300));
       }
+      if (!result) result = { columns: [], rows: [], error: lastErr };
     }
     return NextResponse.json({ sql: clean, source, result });
   } catch (err) {
